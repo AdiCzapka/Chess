@@ -14,6 +14,8 @@ import Tree.*;
 public class Main {
 
     public static Integer counter = 0;
+    static long nodesSearched = 0;
+    static final double MATE_SCORE = 100000;
 
     private static final ExecutorService threadPool = Executors.newFixedThreadPool(
         Runtime.getRuntime().availableProcessors(),
@@ -24,15 +26,8 @@ public class Main {
         });
 
     public static void main(String[] args) throws InterruptedException {
-//        boolean valid = false;
-//        while (!valid) {
-//            System.out.println("1. Play against the best model. 2. Train model");
-//            Scanner input = new Scanner(System.in);
-//            String userChoice = input.nextLine();
-//            if (userChoice.equals("1")) {StartPregame(); valid = true;}
-//            else if (userChoice.equals("2")) {TrainModel(); valid = true;}
-//        }
-        FENChecks();
+        PlayingModel model = new PlayingModel(10, 10, 10, 10, 10, 10, 10, 10);
+        CompareSearches(4, model);
     }
 
 
@@ -2336,7 +2331,7 @@ public class Main {
         }
         return positionValues;
     }
-    public static ArrayList<HashMap<String, Tree>> CreateGameTreeFromNode(TreeNode node, ArrayList<HashMap<String, Tree>> treeLayer, String parentHash) {
+    public static ArrayList<TreeNode> CreateEnemyMovesFromNode(TreeNode node, String parentHash) {
         ArrayList<String> whitePieces = node.getWhitePieces();
         ArrayList<String> blackPieces = node.getBlackPieces();
         boolean a1Castling = node.getA1Castling();
@@ -2434,7 +2429,7 @@ public class Main {
                             newBlackPieces.add("d8");
                         }
                     }
-                    nodeChildren.add(new TreeNode(tempBoard, null, newWhitePieces, newBlackPieces, tempA1Castling, tempH1Castling, tempA8Castling, tempH8Castling, tempMoveCount100+1, moverIsWhite, GetHashString(tempBoard, null, tempA1Castling, tempH1Castling, tempA8Castling, tempH8Castling, !moverIsWhite), parentHash));
+                    nodeChildren.add(withMove(new TreeNode(tempBoard, null, newWhitePieces, newBlackPieces, tempA1Castling, tempH1Castling, tempA8Castling, tempH8Castling, tempMoveCount100+1, moverIsWhite, GetHashString(tempBoard, null, tempA1Castling, tempH1Castling, tempA8Castling, tempH8Castling, !moverIsWhite), parentHash, new ArrayList<>(), 0), originSquareString, destinationSquareString, '-'));
                 }
                 //If non castling move picked
                 else {
@@ -2529,24 +2524,30 @@ public class Main {
                             Board tempTempBoard = CopyBoard(tempBoard);
                             if (moverIsWhite) tempTempBoard.setPiece(destinationSquare.getRow(), destinationSquare.getCol(), piece);
                             else tempTempBoard.setPiece(destinationSquare.getRow(), destinationSquare.getCol(), Character.toLowerCase(piece));
-                            nodeChildren.add(new TreeNode(tempTempBoard, tempEnPassantSquareString, new ArrayList<>(newWhitePieces), new ArrayList<>(newBlackPieces), tempA1Castling, tempH1Castling, tempA8Castling, tempH8Castling, tempMoveCount100, moverIsWhite, GetHashString(tempTempBoard, tempEnPassantSquareString, tempA1Castling, tempH1Castling, tempA8Castling, tempH8Castling, !moverIsWhite), parentHash));
+                            nodeChildren.add(withMove(new TreeNode(tempTempBoard, tempEnPassantSquareString, new ArrayList<>(newWhitePieces), new ArrayList<>(newBlackPieces), tempA1Castling, tempH1Castling, tempA8Castling, tempH8Castling, tempMoveCount100, moverIsWhite, GetHashString(tempTempBoard, tempEnPassantSquareString, tempA1Castling, tempH1Castling, tempA8Castling, tempH8Castling, !moverIsWhite), parentHash, new ArrayList<>(), 0), originSquareString, destinationSquareString, piece));
                         }
                     }
                     else {
-                        nodeChildren.add(new TreeNode(tempBoard, tempEnPassantSquareString, newWhitePieces, newBlackPieces, tempA1Castling, tempH1Castling, tempA8Castling, tempH8Castling, tempMoveCount100, moverIsWhite, GetHashString(tempBoard, tempEnPassantSquareString, tempA1Castling, tempH1Castling, tempA8Castling, tempH8Castling, !moverIsWhite), parentHash));
+                        nodeChildren.add(withMove(new TreeNode(tempBoard, tempEnPassantSquareString, newWhitePieces, newBlackPieces, tempA1Castling, tempH1Castling, tempA8Castling, tempH8Castling, tempMoveCount100, moverIsWhite, GetHashString(tempBoard, tempEnPassantSquareString, tempA1Castling, tempH1Castling, tempA8Castling, tempH8Castling, !moverIsWhite), parentHash, new ArrayList<>(), 0), originSquareString, destinationSquareString, '-'));
                     }
                 }
             }
         }
         //By now a node has all it's possible next moves stored in nodeChildren.
         //Create a tree
-        counter += nodeChildren.size();
-        Tree tree = new Tree(node, nodeChildren, null);
-        HashMap<String, Tree> gameTree = new HashMap<>();
-        gameTree.put(tree.getRoot().getHashedPosition(), tree);
-        treeLayer.add(gameTree);
-        return treeLayer;
+        return nodeChildren;
     }
+
+//    public static ArrayList<ArrayList<HashMap<String,Tree>>> DFS(TreeNode node, ArrayList<ArrayList<HashMap<String,Tree>>> tree , int targetDepth) {
+//        //Assume that the node is the base of the tree
+//
+//        //Building the tree
+//        HashMap<String, Tree> opponentMoves = CreateEnemyMovesFromNode(node, node.getHashedPosition());
+//
+//
+//        return tree;
+//    }
+
     public static String GetHashString(Board board, String enPassantSquareString, boolean a1Castling, boolean h1Castling, boolean a8Castling, boolean h8Castling, boolean whiteMovesNext) {
         //Get required variables
         StringBuilder stringBuilder = new StringBuilder();
@@ -2608,7 +2609,6 @@ public class Main {
         }
         return model;
     }
-
     public static ModelEvaluation CalculateScoreOfPosition(Board board, boolean modelIsWhite, ArrayList<String> whitePieces, ArrayList<String> blackPieces, String originSquareString, String destinationSquareString, char piecePromotionSymbol, PlayingModel model, String enPassantSquareString, boolean a1Castling, boolean h1Castling, boolean a8Castling, boolean h8Castling) throws InterruptedException {
         //Calculate the score of the position
         double variablePositionScore = EvaluateVariablesOfPosition(board, modelIsWhite, whitePieces, blackPieces, model, enPassantSquareString, a1Castling, h1Castling, a8Castling, h8Castling);
@@ -2785,62 +2785,172 @@ public class Main {
         }
         return total;
     }
+
+
+
+
+
+    public static long CountNodes(TreeNode node, int depth) {
+        if (depth == 0) return 1;
+        ArrayList<TreeNode> children = CreateEnemyMovesFromNode(node, node.getHashedPosition());
+        if (depth == 1) return children.size();
+        long total = 0;
+        for (TreeNode child : children) {
+            total += CountNodes(child, depth - 1);
+        }
+        return total;
+    }
+
+
+
     public static void FENChecks() {
-        HashMap<String, int[]> FENs = new HashMap<>();
         String[] FENStrings = {"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
                 "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1",
                 "r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1",
                 "rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8",
                 "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1"};
-        int[][] FENCounts = {{20, 400, 8902},{14, 191, 2812},{6, 264, 9467},{44, 1486, 62379},{48, 2039, 97862}};
+        // Per-depth counts (not cumulative)
+        long[][] FENCounts = {{20, 400, 8902},
+                {14, 191, 2812},
+                {6, 264, 9467},
+                {44, 1486, 62379},
+                {48, 2039, 97862}};
+
         for (int i = 0; i < FENStrings.length; i++) {
-            counter = 0;
-            String FEN = FENStrings[i];
-            GameState gameState = LoadPosition(FEN);
-            Board board = gameState.getBoard();
-            String enPassantSquareString = gameState.getEnPassantSquareString();
-            int depth = 0;
-            ArrayList<String> whitePieces = gameState.getWhitePieces();
-            ArrayList<String> blackPieces = gameState.getBlackPieces();
-            boolean a1Castling = gameState.getA1Castling();
-            boolean h1Castling = gameState.getH1Castling();
-            boolean a8Castling = gameState.getA8Castling();
-            boolean h8Castling = gameState.getH8Castling();
-            int moveCount100 = gameState.getMoveCount100();
-            boolean whiteMove = gameState.getWhiteMove();
-            ArrayList<ArrayList<HashMap<String,Tree>>> hashMapList = new ArrayList<ArrayList<HashMap<String,Tree>>>();
-            ArrayList<HashMap<String, Tree>> hashMapLayer = new ArrayList<HashMap<String, Tree>>();
-            TreeNode root = new TreeNode(board, enPassantSquareString, whitePieces, blackPieces, a1Castling, h1Castling, a8Castling, h8Castling, moveCount100, !whiteMove, GetHashString(board, enPassantSquareString, a1Castling, h1Castling, a8Castling, h8Castling, whiteMove), "parenthash");
-            hashMapLayer = CreateGameTreeFromNode(root, hashMapLayer, "ParentHash");
-            hashMapList.add(hashMapLayer);
-            hashMapLayer = new ArrayList<HashMap<String, Tree>>();
-            int depth1 = counter;
-            if (depth1 == FENCounts[i][0]) {System.out.println("Depth 1 for FEN " + i + " successful");}
-            else {System.out.println("Depth 1 for FEN " + i + " failed");}
-            //depth 1
-            for (int j = 0; j < hashMapList.get(depth).size(); j++) {
-                for (Tree tree : hashMapList.get(depth).get(j).values()) {
-                    for (TreeNode childNode : tree.getChildren()) {
-                        hashMapLayer = CreateGameTreeFromNode(childNode, hashMapLayer, "parenthash");
-                    }
-                }
+            GameState gameState = LoadPosition(FENStrings[i]);
+            TreeNode root = new TreeNode(gameState.getBoard(), gameState.getEnPassantSquareString(), gameState.getWhitePieces(), gameState.getBlackPieces(), gameState.getA1Castling(), gameState.getH1Castling(), gameState.getA8Castling(), gameState.getH8Castling(), gameState.getMoveCount100(), !gameState.getWhiteMove(), GetHashString(gameState.getBoard(), gameState.getEnPassantSquareString(), gameState.getA1Castling(), gameState.getH1Castling(), gameState.getA8Castling(), gameState.getH8Castling(), gameState.getWhiteMove()), "parenthash", new ArrayList<>(), 0);
+            for (int depth = 1; depth <= 3; depth++) {
+                long count = CountNodes(root, depth);
+                if (count == FENCounts[i][depth - 1]) {System.out.println("Depth " + depth + " for FEN " + i + " successful");}
+                else {System.out.println("Depth " + depth + " for FEN " + i + " failed: got " + count + ", expected " + FENCounts[i][depth - 1]);}
             }
-            int depth2 = counter - depth1;
-            if (depth2 == FENCounts[i][1]) {System.out.println("Depth 2 for FEN " + i + " successful");}
-            else {System.out.println("Depth 2 for FEN " + i + " failed");}
-            depth++;
-            hashMapList.add(hashMapLayer);
-            hashMapLayer = new ArrayList<HashMap<String, Tree>>();
-            for (int j = 0; j < hashMapList.get(depth).size(); j++) {
-                for (Tree tree : hashMapList.get(depth).get(j).values()) {
-                    for (TreeNode childNode : tree.getChildren()) {
-                        hashMapLayer = CreateGameTreeFromNode(childNode, hashMapLayer, "parenthash");
-                    }
-                }
+        }
+    }
+    private static TreeNode withMove(TreeNode node, String origin, String destination, char promotion) {
+        node.setMove(origin, destination, promotion);
+        return node;
+    }
+
+
+
+    public static String FindKingSquare(Board board, ArrayList<String> pieces, char kingSymbol) {
+        for (String piece : pieces) {
+            Square s = StringToSquare(piece);
+            if (board.getPiece(s.getRow(), s.getCol()) == kingSymbol) return piece;
+        }
+        return null;
+    }
+
+    public static boolean SideToMoveInCheck(TreeNode node) {
+        boolean sideToMoveIsWhite = !node.getWhiteMove();
+        ArrayList<String> ownPieces = sideToMoveIsWhite ? node.getWhitePieces() : node.getBlackPieces();
+        String kingString = FindKingSquare(node.getBoard(), ownPieces, sideToMoveIsWhite ? 'K' : 'k');
+        if (kingString == null) return false;
+        return CheckIfCheck(node.getBoard(), node.getWhitePieces(), node.getBlackPieces(), StringToSquare(kingString));
+    }
+
+    public static double EvaluateForSideToMove(TreeNode node, PlayingModel model) throws InterruptedException {
+        boolean sideToMoveIsWhite = !node.getWhiteMove();
+        double mine = EvaluateVariablesOfPosition(node.getBoard(), sideToMoveIsWhite, node.getWhitePieces(), node.getBlackPieces(), model, node.getEnPassantSquareString(), node.getA1Castling(), node.getH1Castling(), node.getA8Castling(), node.getH8Castling());
+        double theirs = EvaluateVariablesOfPosition(node.getBoard(), !sideToMoveIsWhite, node.getWhitePieces(), node.getBlackPieces(), model, node.getEnPassantSquareString(), node.getA1Castling(), node.getH1Castling(), node.getA8Castling(), node.getH8Castling());
+        return (mine - theirs) / 2;
+    }
+
+    public static double Negamax(TreeNode node, int depth, int ply, PlayingModel model) throws InterruptedException {
+        nodesSearched++;
+        if (node.getMoveCount100() >= 100) return 0;
+        ArrayList<TreeNode> children = CreateEnemyMovesFromNode(node, node.getHashedPosition());
+        if (children.isEmpty()) {
+            if (SideToMoveInCheck(node)) return -MATE_SCORE + ply;
+            return 0;
+        }
+        if (depth == 0) return EvaluateForSideToMove(node, model);
+        double best = Double.NEGATIVE_INFINITY;
+        for (TreeNode child : children) {
+            double score = -Negamax(child, depth - 1, ply + 1, model);
+            if (score > best) best = score;
+        }
+        return best;
+    }
+
+    public static TreeNode SearchRoot(TreeNode root, int depth, PlayingModel model) throws InterruptedException {
+        nodesSearched = 0;
+        ArrayList<TreeNode> children = CreateEnemyMovesFromNode(root, root.getHashedPosition());
+        TreeNode bestChild = null;
+        double bestScore = Double.NEGATIVE_INFINITY;
+
+        for (TreeNode child : children) {
+            double score = -Negamax(child, depth - 1, 1, model);
+            System.out.println(child.getMoveOrigin() + child.getMoveDestination() + " -> " + score);
+            if (score > bestScore) {
+                bestScore = score;
+                bestChild = child;
             }
-            int depth3 = counter - depth2 - depth1;
-            if (depth3 == FENCounts[i][2]) {System.out.println("Depth 3 for FEN " + i + " successful");}
-            else {System.out.println("Depth 3 for FEN " + i + " failed");}
+        }
+        System.out.println("Best: " + bestChild.getMoveOrigin() + bestChild.getMoveDestination()
+                + " (" + bestScore + "), nodes: " + nodesSearched);
+        return bestChild;
+    }
+
+    public static TreeNode MakeRoot(String fen) {
+        GameState gameState = LoadPosition(fen);
+        return new TreeNode(gameState.getBoard(), gameState.getEnPassantSquareString(), gameState.getWhitePieces(), gameState.getBlackPieces(), gameState.getA1Castling(), gameState.getH1Castling(), gameState.getA8Castling(), gameState.getH8Castling(), gameState.getMoveCount100(), !gameState.getWhiteMove(),   // flag = colour that just moved
+                GetHashString(gameState.getBoard(), gameState.getEnPassantSquareString(), gameState.getA1Castling(), gameState.getH1Castling(), gameState.getA8Castling(), gameState.getH8Castling(), gameState.getWhiteMove()), "parentHash", new ArrayList<>(), 0);
+    }
+
+    public static double AlphaBeta(TreeNode node, int depth, int ply, double alpha, double beta, PlayingModel model) throws InterruptedException {
+        nodesSearched++;
+        if (node.getMoveCount100() >= 100) return 0;
+        ArrayList<TreeNode> children = CreateEnemyMovesFromNode(node, node.getHashedPosition());
+        if (children.isEmpty()) {
+            if (SideToMoveInCheck(node)) return -MATE_SCORE + ply;
+            return 0;
+        }
+        if (depth == 0) return EvaluateForSideToMove(node, model);
+        double best = Double.NEGATIVE_INFINITY;
+        for (TreeNode child : children) {
+            double score = -AlphaBeta(child, depth - 1, ply + 1, -beta, -alpha, model);
+            if (score > best) best = score;
+            if (best > alpha) alpha = best;
+            if (alpha >= beta) break;     // the opponent would never allow this line, so stop looking
+        }
+        return best;
+    }
+
+    public static double RootScorePlain(TreeNode root, int depth, PlayingModel model) throws InterruptedException {
+        double best = Double.NEGATIVE_INFINITY;
+        for (TreeNode child : CreateEnemyMovesFromNode(root, root.getHashedPosition()))
+            best = Math.max(best, -Negamax(child, depth - 1, 1, model));
+        return best;
+    }
+
+    public static double RootScoreAlphaBeta(TreeNode root, int depth, PlayingModel model) throws InterruptedException {
+        double alpha = Double.NEGATIVE_INFINITY, beta = Double.POSITIVE_INFINITY, best = alpha;
+        for (TreeNode child : CreateEnemyMovesFromNode(root, root.getHashedPosition())) {
+            double score = -AlphaBeta(child, depth - 1, 1, -beta, -alpha, model);
+            if (score > best) best = score;
+            if (best > alpha) alpha = best;
+        }
+        return best;
+    }
+
+    public static void CompareSearches(int depth, PlayingModel model) throws InterruptedException {
+        String[] fens = {
+                "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+                "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1",
+                "r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1",
+                "rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8",
+                "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1"};
+        for (int i = 0; i < fens.length; i++) {
+            TreeNode root = MakeRoot(fens[i]);
+            nodesSearched = 0;
+            double plain = RootScorePlain(root, depth, model);
+            long plainNodes = nodesSearched;
+            nodesSearched = 0;
+            double ab = RootScoreAlphaBeta(root, depth, model);
+            long abNodes = nodesSearched;
+            System.out.println("FEN " + i + ": plain " + plain + " (" + plainNodes + " nodes), alpha-beta "
+                    + ab + " (" + abNodes + " nodes) -> " + (plain == ab ? "MATCH" : "MISMATCH"));
         }
     }
 }

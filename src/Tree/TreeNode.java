@@ -16,8 +16,13 @@ public class TreeNode {
     boolean whiteMove;
     String hashedPosition;
     String parentHash;
+    ArrayList<TreeNode> children;
+    double score;
+    String moveOrigin;
+    String moveDestination;
+    char promotionPiece = '-';   // '-' means "not a promotion"
 
-    public TreeNode(Board board, String enPassantSquareString, ArrayList<String> whitePieces, ArrayList<String> blackPieces, boolean a1Castling, boolean h1Castling, boolean a8Castling, boolean h8Castling, int moveCount100, boolean whiteMove, String hashedPosition, String parentHash) {
+    public TreeNode(Board board, String enPassantSquareString, ArrayList<String> whitePieces, ArrayList<String> blackPieces, boolean a1Castling, boolean h1Castling, boolean a8Castling, boolean h8Castling, int moveCount100, boolean whiteMove, String hashedPosition, String parentHash, ArrayList<TreeNode> children, double score) {
         this.board = board;
         this.enPassantSquareString = enPassantSquareString;
         this.whitePieces = whitePieces;
@@ -30,6 +35,8 @@ public class TreeNode {
         this.whiteMove = whiteMove;
         this.hashedPosition = hashedPosition;
         this.parentHash = parentHash;
+        this.children = children;
+        this.score = score;
     }
     public Board getBoard() {
         return this.board;
@@ -47,6 +54,11 @@ public class TreeNode {
     public boolean getWhiteMove() { return this.whiteMove; }
     public String getHashedPosition() { return this.hashedPosition; }
     public String getParentHash() { return this.parentHash; }
+    public ArrayList<TreeNode> getChildren() { return this.children; }
+    public double getScore() { return this.score; }
+    public String getMoveOrigin() { return this.moveOrigin; }
+    public String getMoveDestination() { return this.moveDestination; }
+    public char getPromotionPiece() { return this.promotionPiece; }
 
     public void setBoard(Board board) { this.board = board; }
     public void setEnPassantSquareString(String enPassantSquareString) {  this.enPassantSquareString = enPassantSquareString; }
@@ -60,5 +72,12 @@ public class TreeNode {
     public void setWhiteMove(boolean whiteMove) { this.whiteMove = whiteMove; }
     public void setHashedPosition(String hashedPosition) { this.hashedPosition = hashedPosition; }
     public void setParentHash(String parentHash) { this.parentHash = parentHash; }
+    public void setChildren(ArrayList<TreeNode> children) { this.children = children; }
+    public void setScore(double score) { this.score = score; }
+    public void setMove(String origin, String destination, char promotion) {
+        this.moveOrigin = origin;
+        this.moveDestination = destination;
+        this.promotionPiece = promotion;
+    }
 
 }
